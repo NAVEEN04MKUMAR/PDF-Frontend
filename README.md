@@ -10,6 +10,54 @@ A React (Vite) web app for everyday PDF tasks: merge, split, reorder, annotate, 
 
 This is the client for the [PDF-Backend](https://github.com/NAVEEN04MKUMAR/PDF-Backend) REST API. The user picks a tool, uploads a PDF and gets a download link for the result. All processing happens on the backend; the frontend sends `multipart/form-data` requests with axios and shows the `downloadUrl` the API returns. Depending on the backend configuration, that link points to the API's own `/api/download/:filename` route or to Cloudinary.
 
+## Quick start (clone and run)
+
+**Prerequisites:** [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (required by Vite 8; tested with Node 24 / npm 11), and the [PDF-Backend](https://github.com/NAVEEN04MKUMAR/PDF-Backend) API. No database is needed for either part.
+
+**1. Start the backend first** (terminal 1):
+
+```bash
+git clone https://github.com/NAVEEN04MKUMAR/PDF-Backend.git
+cd PDF-Backend
+npm install
+npm start          # PDF toolkit API listening on http://localhost:5002
+```
+
+**2. Start the frontend** (terminal 2):
+
+```bash
+git clone https://github.com/NAVEEN04MKUMAR/PDF-Frontend.git
+cd PDF-Frontend
+```
+
+```bash
+cp .env.example .env          # macOS / Linux / Git Bash
+```
+
+```powershell
+Copy-Item .env.example .env   # Windows PowerShell
+```
+
+`.env` holds one value, `VITE_API_URL=http://localhost:5002` - the backend URL without `/api`. It is optional (that is also the default); change it only if the backend runs elsewhere.
+
+```bash
+npm install
+npm run dev        # VITE ... ready, Local: http://localhost:5173/
+```
+
+**3. Open** `http://localhost:5173`. The dashboard lists the tools. To confirm the two are connected, open **Version control → List / delete repositories** (`/vcs/repositories`): it calls `GET http://localhost:5002/api/get-repo` and shows "No repositories yet." on a fresh backend. You can also check the backend directly with `curl http://localhost:5002/api/health`.
+
+Production build: `npm run build` writes `dist/` (rebuild after changing `VITE_API_URL`); `npm run lint` runs ESLint.
+
+**Troubleshooting**
+
+- `Cannot reach the API at http://localhost:5002. Is the backend running?` - start PDF-Backend, or fix `VITE_API_URL` and restart `npm run dev`.
+- CORS error in the browser console - the backend's `CLIENT_ORIGIN` must contain the frontend origin. If port 5173 was busy, Vite starts on 5174 instead; add `http://localhost:5174` to `CLIENT_ORIGIN` or free port 5173.
+- Vite fails to start with a Node version error - upgrade Node to 20.19+ / 22.12+.
+- A changed `VITE_API_URL` has no effect - Vite reads `.env` only at startup / build time; restart the dev server or rebuild.
+
+For full details see [Getting started](#getting-started).
+
 ## Features
 
 - **Merge** 2 to 10 PDFs in the order they are selected.
@@ -117,6 +165,25 @@ Vite inlines `VITE_*` variables at build time, so rebuild after changing them.
 - Keeping configuration such as the API URL in environment variables instead of hard-coding it.
 - Client-side routing with React Router.
 - Working with a REST API contract: reading the response fields the backend actually returns.
+
+## Optimization ideas
+
+**Performance**
+- All 18 pages are imported eagerly in `App.jsx`, so the production build is one JavaScript chunk (about 264 kB, 87 kB gzipped). Loading the PDF and version-control pages with `React.lazy` + `Suspense` would split it per route.
+- Show upload progress with axios' `onUploadProgress` and allow cancelling a request with an `AbortController`, which matters for 10 MB uploads.
+
+**UX and accessibility**
+- Check file size against the backend limit (`MAX_UPLOAD_MB`, 10 MB by default) before uploading, instead of waiting for a `413`.
+- Drag-and-drop for the file inputs and drag-to-reorder for the merge list.
+- Errors already use `role="alert"`; give success messages and the loading state `role="status"` too, so screen readers announce the result.
+
+**Code quality**
+- Vitest + React Testing Library tests for `useApiRequest`, `toFormData` and one tool page, with axios mocked.
+- Prettier next to the existing ESLint config, and TypeScript (or JSDoc types) for the API response shapes.
+
+**DevOps**
+- A GitHub Actions workflow that runs `npm ci`, `npm run lint` and `npm run build` on every push.
+- Vercel preview deployments per pull request, with `VITE_API_URL` set per environment.
 
 ## Possible improvements
 
